@@ -1,6 +1,7 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { iniciarSesionTeam } from '../utils/sesionTeam'   // <-- CAMBIO 1: import nuevo
+import { Navigate, useNavigate } from 'react-router-dom'
+import { loginTeam } from '../services/authServices'
+import { haySesionTeam, iniciarSesionTeam } from '../utils/sesionTeam'
 
 function LoginTeam() {
   const [datos, setDatos] = useState({
@@ -8,13 +9,19 @@ function LoginTeam() {
     contrasena: '',
   })
   const [mensaje, setMensaje] = useState('')
+  const [cargando, setCargando] = useState(false)
   const navigate = useNavigate()
+
+  // Si ya hay una sesión vigente, no tiene sentido volver a iniciar sesión.
+  if (haySesionTeam()) {
+    return <Navigate to="/admin/productos" replace />
+  }
 
   function manejarCambio(evento) {
     setDatos({ ...datos, [evento.target.name]: evento.target.value })
   }
 
-  function manejarEnvio(evento) {
+  async function manejarEnvio(evento) {
     evento.preventDefault()
 
     if (datos.usuario.trim() === '' || datos.contrasena.trim() === '') {
@@ -22,10 +29,22 @@ function LoginTeam() {
       return
     }
 
-    // MOCK: cualquier credencial es válida.
-    // Con backend, aquí se haría un POST /api/login y se revisaría el rol.
-    iniciarSesionTeam()                                    // <-- CAMBIO 2: guarda la sesión
-    navigate('/admin/productos')
+    setCargando(true)
+    setMensaje('')
+
+    try {
+      const respuesta = await loginTeam(datos.usuario, datos.contrasena)
+      iniciarSesionTeam({
+        token: respuesta.token,
+        usuario: respuesta.usuario,
+        rol: respuesta.rol,
+      })
+      navigate('/admin/productos', { replace: true })
+    } catch (error) {
+      setMensaje(error.message)
+    } finally {
+      setCargando(false)
+    }
   }
 
   return (
@@ -57,7 +76,9 @@ function LoginTeam() {
             />
           </div>
 
-          <button type="submit" className="btn-registrar">Ingresar</button>
+          <button type="submit" className="btn-registrar" disabled={cargando}>
+            {cargando ? 'Ingresando...' : 'Ingresar'}
+          </button>
           <p className="form-message">{mensaje}</p>
         </form>
       </div>

@@ -766,6 +766,22 @@ nav ul li {
     margin-left: auto;
 }
 
+.admin-nav-user {
+    color: #1E90FF;
+    font-weight: 700;
+}
+
+/* Los errores (por ejemplo, usuario duplicado) se diferencian del éxito. */
+.admin-message.error {
+    color: #FF3131;
+}
+
+.btn-registrar:disabled {
+    background-color: #333333;
+    color: #888888;
+    cursor: not-allowed;
+}
+
 .admin-resumen {
     max-width: 1000px;
     margin: 0 auto 30px;

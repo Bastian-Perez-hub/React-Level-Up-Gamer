@@ -12,6 +12,12 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 @RestControllerAdvice
 public class ManejadorErrores {
 
+    // 401: credenciales del equipo incorrectas
+    @ExceptionHandler(CredencialesInvalidasException.class)
+    public ResponseEntity<Map<String, String>> credencialesInvalidas(CredencialesInvalidasException e) {
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("mensaje", e.getMessage()));
+    }
+
     // 404: el producto no existe
     @ExceptionHandler(NoEncontradoException.class)
     public ResponseEntity<Map<String, String>> noEncontrado(NoEncontradoException e) {
