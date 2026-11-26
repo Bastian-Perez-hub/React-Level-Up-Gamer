@@ -51,3 +51,36 @@ Se reemplazó el acceso simulado al panel del equipo por autenticación real con
 ## Commit relacionado
 
 - `2fb4f8f` — `feat: autenticación JWT para el equipo y panel de usuarios admin`.
+
+---
+
+# Cambios implementados (segunda entrega)
+
+**Tema:** cuentas de clientes, compra autenticada e historial «Mis compras».
+
+**Fecha:** noviembre de 2026.
+
+## Backend
+
+- Nueva entidad `Cliente` (email único, contraseña BCrypt, datos personales) con repositorio, DTOs, servicio y controlador.
+- `POST /api/clientes/registro` y `POST /api/clientes/login`: emiten un JWT con `rol = CLIENTE` y claim `clienteId`, con la misma vigencia de 2 horas del equipo. El correo se normaliza a minúsculas; duplicados responden 409 y la contraseña nunca se devuelve.
+- `Compra` persiste `clienteId`; `CompraRequest` lo recibe y `CompraService` verifica que coincida con el token antes de descontar stock (403 si no coincide).
+- `GET /api/compras/mias`: historial filtrado por el `clienteId` del JWT, sin parámetros.
+- `SeguridadConfig`: `POST /api/compras` y `GET /api/compras/mias` son solo para `CLIENTE`; las escrituras de productos y `GET /api/compras/**` pasan de `.authenticated()` a `.hasAnyRole("ADMIN", "TEAM")` para que un cliente no modifique el catálogo ni vea las ventas de otros.
+- `ClienteSeguridadTest`: 8 pruebas de integración (registro, duplicados, login, permisos, compra ajena y aislamiento del historial).
+
+## Frontend
+
+- `src/utils/sesionCliente.js`: sesión en `localStorage` (persiste al cerrar la pestaña) con control de expiración y evento de cambio entre pestañas.
+- `src/services/clienteServices.js`: registro y login; `src/services/compraServices.js`: `crearCompra(items, clienteId)` y `obtenerMisCompras()`.
+- `src/services/api.js`: selecciona el token de cliente o equipo según la ruta y separa los eventos de expiración para no redirigir al login del equipo cuando caduca la sesión del cliente.
+- `src/pages/Registro.jsx`: pestañas «Crear cuenta» / «Iniciar sesión»; el registro inicia sesión automáticamente y respeta la ruta de origen (por ejemplo, volver al carrito).
+- `src/pages/MisCompras.jsx` y `src/components/RutaCliente.jsx`: historial del cliente con el mismo estilo visual del panel de ventas y ruta protegida.
+- `src/components/Header.jsx`: «Mis compras» al lado del carrito, saludo con el nombre y cierre de sesión.
+- `src/pages/Carrito.jsx`: bloquea la compra sin sesión con enlace al login y usa el `clienteId` de la sesión al comprar.
+
+## Documentación y verificación
+
+- `README.md` reescrito y `BACKEND.md` actualizado con los nuevos endpoints, contratos y matriz de acceso.
+- `.\backend\mvnw.cmd -B clean verify`: **BUILD SUCCESS**, 15 pruebas.
+- `npm run lint` y `npm run build`: correctos.

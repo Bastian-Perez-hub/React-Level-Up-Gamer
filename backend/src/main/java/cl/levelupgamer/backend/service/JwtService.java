@@ -31,6 +31,19 @@ public class JwtService {
         return codificador.encode(JwtEncoderParameters.from(claims)).getTokenValue();
     }
 
+    // Los clientes llevan además su id: el backend lo usa para asociar y filtrar compras.
+    public String generarTokenCliente(Long clienteId, String email) {
+        Instant ahora = Instant.now();
+        JwtClaimsSet claims = JwtClaimsSet.builder()
+                .subject(email)
+                .claim("rol", "CLIENTE")
+                .claim("clienteId", clienteId)
+                .issuedAt(ahora)
+                .expiresAt(ahora.plusSeconds(minutosExpiracion * 60))
+                .build();
+        return codificador.encode(JwtEncoderParameters.from(claims)).getTokenValue();
+    }
+
     public long expiracionEnSegundos() {
         return minutosExpiracion * 60;
     }

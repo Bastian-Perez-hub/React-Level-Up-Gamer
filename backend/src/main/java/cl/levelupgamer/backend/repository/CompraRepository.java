@@ -14,6 +14,10 @@ public interface CompraRepository extends JpaRepository<Compra, Long> {
     @EntityGraph(attributePaths = "items")
     List<Compra> findAllByOrderByFechaDesc();
 
+    // Historial de un cliente: el id sale del JWT, nunca de la URL.
+    @EntityGraph(attributePaths = "items")
+    List<Compra> findAllByClienteIdOrderByFechaDesc(Long clienteId);
+
     // Redefinimos findById para que también traiga los detalles
     @Override
     @EntityGraph(attributePaths = "items")

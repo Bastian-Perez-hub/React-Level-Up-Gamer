@@ -1,5 +1,12 @@
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useCart } from '../hooks/useCarts'
+import {
+  EVENTO_SESION_CLIENTE_CAMBIADA,
+  cerrarSesionCliente,
+  haySesionCliente,
+  obtenerDatosCliente,
+} from '../utils/sesionCliente'
 
 function IconoCarrito() {
   return (
@@ -22,8 +29,45 @@ function IconoCarrito() {
   )
 }
 
+function IconoCompras() {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      width="24"
+      height="24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M6 2h12v20l-3-2-3 2-3-2-3 2V2z" />
+      <path d="M9 8h6M9 12h6" />
+    </svg>
+  )
+}
+
 function Header() {
   const { cantidadTotal } = useCart()
+  const [cliente, setCliente] = useState(() =>
+    haySesionCliente() ? obtenerDatosCliente() : null,
+  )
+
+  useEffect(() => {
+    function actualizarSesion() {
+      setCliente(haySesionCliente() ? obtenerDatosCliente() : null)
+    }
+
+    window.addEventListener(EVENTO_SESION_CLIENTE_CAMBIADA, actualizarSesion)
+    return () => window.removeEventListener(EVENTO_SESION_CLIENTE_CAMBIADA, actualizarSesion)
+  }, [])
+
+  function cerrarSesion() {
+    cerrarSesionCliente()
+    setCliente(null)
+  }
 
   return (
     <header>
@@ -35,8 +79,31 @@ function Header() {
         <ul>
           <li><Link to="/">Inicio</Link></li>
           <li><Link to="/productos">Productos</Link></li>
-          <li><Link to="/registro">Regístrate</Link></li>
+          <li>
+            {cliente ? (
+              <span className="cliente-nombre">Hola, {cliente.nombre}</span>
+            ) : (
+              <Link to="/registro">Regístrate</Link>
+            )}
+          </li>
+          <li>
+            {cliente ? (
+              <button type="button" className="cliente-logout" onClick={cerrarSesion}>
+                Cerrar sesión
+              </button>
+            ) : (
+              <Link to="/registro" state={{ modo: 'login' }}>Iniciar sesión</Link>
+            )}
+          </li>
           <li><Link to="/#proximo-evento">Eventos</Link></li>
+          {cliente && (
+            <li>
+              <Link to="/mis-compras" className="mis-compras-link" aria-label="Mis compras">
+                <IconoCompras />
+                <span>Mis compras</span>
+              </Link>
+            </li>
+          )}
           <li>
             <Link
               to="/carrito"

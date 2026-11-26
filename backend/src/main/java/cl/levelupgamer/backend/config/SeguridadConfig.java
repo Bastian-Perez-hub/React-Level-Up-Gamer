@@ -59,7 +59,7 @@ public class SeguridadConfig {
                 .build();
     }
 
-    // El claim "rol" del JWT se convierte en ROLE_ADMIN / ROLE_TEAM.
+    // El claim "rol" del JWT se convierte en ROLE_ADMIN / ROLE_TEAM / ROLE_CLIENTE.
     @Bean
     public JwtAuthenticationConverter convertidorJwt() {
         JwtGrantedAuthoritiesConverter autoridades = new JwtGrantedAuthoritiesConverter();
@@ -81,16 +81,20 @@ public class SeguridadConfig {
             .headers(cabeceras -> cabeceras.frameOptions(cuadro -> cuadro.disable()))
             .authorizeHttpRequests(reglas -> reglas
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
-                .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/clientes/registro",
+                        "/api/clientes/login").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/productos", "/api/productos/**").permitAll()
-                .requestMatchers(HttpMethod.POST, "/api/compras").permitAll()
                 .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**",
                         "/h2-console/**", "/error").permitAll()
+                // La compra y su historial son exclusivos del cliente autenticado.
+                .requestMatchers(HttpMethod.POST, "/api/compras").hasRole("CLIENTE")
+                .requestMatchers(HttpMethod.GET, "/api/compras/mias").hasRole("CLIENTE")
                 .requestMatchers("/api/team/**").hasRole("ADMIN")
-                .requestMatchers(HttpMethod.POST, "/api/productos", "/api/productos/**").authenticated()
-                .requestMatchers(HttpMethod.PUT, "/api/productos", "/api/productos/**").authenticated()
-                .requestMatchers(HttpMethod.DELETE, "/api/productos", "/api/productos/**").authenticated()
-                .requestMatchers(HttpMethod.GET, "/api/compras", "/api/compras/**").authenticated()
+                // Un token de cliente NO debe poder modificar el catálogo.
+                .requestMatchers(HttpMethod.POST, "/api/productos", "/api/productos/**").hasAnyRole("ADMIN", "TEAM")
+                .requestMatchers(HttpMethod.PUT, "/api/productos", "/api/productos/**").hasAnyRole("ADMIN", "TEAM")
+                .requestMatchers(HttpMethod.DELETE, "/api/productos", "/api/productos/**").hasAnyRole("ADMIN", "TEAM")
+                .requestMatchers(HttpMethod.GET, "/api/compras", "/api/compras/**").hasAnyRole("ADMIN", "TEAM")
                 .anyRequest().authenticated()
             )
             .exceptionHandling(errores -> errores

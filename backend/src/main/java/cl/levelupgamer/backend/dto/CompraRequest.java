@@ -7,8 +7,12 @@ import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import java.util.List;
 
-// { "items": [ { "codigo": "JM001", "cantidad": 2 } ] }
+// { "clienteId": 1, "items": [ { "codigo": "JM001", "cantidad": 2 } ] }
+// El clienteId debe coincidir con el claim del JWT; el servidor lo verifica.
 public record CompraRequest(
+
+        @NotNull(message = "El cliente es obligatorio")
+        Long clienteId,
 
         @NotEmpty(message = "La compra no tiene productos")
         List<@Valid Detalle> items

@@ -24,6 +24,10 @@ public class Compra {
     @Column(nullable = false)
     private Instant fecha;
 
+    // Cliente que realizó la compra (viene del JWT, validado en el servicio).
+    @Column(nullable = false)
+    private Long clienteId;
+
     @Column(nullable = false)
     private int total;
 
@@ -35,14 +39,16 @@ public class Compra {
 
     public Compra() {}
 
-    public Compra(Instant fecha, List<DetalleCompra> items) {
+    public Compra(Instant fecha, Long clienteId, List<DetalleCompra> items) {
         this.fecha = fecha;
+        this.clienteId = clienteId;
         this.items = items;
         this.total = items.stream().mapToInt(DetalleCompra::getSubtotal).sum();
     }
 
     public Long getId() { return id; }
     public Instant getFecha() { return fecha; }
+    public Long getClienteId() { return clienteId; }
     public int getTotal() { return total; }
     public List<DetalleCompra> getItems() { return items; }
 }

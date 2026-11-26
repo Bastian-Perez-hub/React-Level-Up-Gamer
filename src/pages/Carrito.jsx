@@ -3,6 +3,11 @@ import { Link } from 'react-router-dom'
 import { useCart } from '../hooks/useCarts'
 import { obtenerProductos } from '../services/productoServices'
 import { crearCompra } from '../services/compraServices'
+import {
+  EVENTO_SESION_CLIENTE_CAMBIADA,
+  haySesionCliente,
+  obtenerDatosCliente,
+} from '../utils/sesionCliente'
 
 function formatearPrecio(valor) {
   return `$${valor.toLocaleString('es-CL')} CLP`
@@ -16,6 +21,18 @@ function Carrito() {
   const [error, setError] = useState('')
   const [errorCarga, setErrorCarga] = useState('')
   const [confirmacion, setConfirmacion] = useState(null)
+  const [cliente, setCliente] = useState(() =>
+    haySesionCliente() ? obtenerDatosCliente() : null,
+  )
+
+  useEffect(() => {
+    function actualizarSesion() {
+      setCliente(haySesionCliente() ? obtenerDatosCliente() : null)
+    }
+
+    window.addEventListener(EVENTO_SESION_CLIENTE_CAMBIADA, actualizarSesion)
+    return () => window.removeEventListener(EVENTO_SESION_CLIENTE_CAMBIADA, actualizarSesion)
+  }, [])
 
   useEffect(() => {
     let activo = true
@@ -67,11 +84,16 @@ function Carrito() {
   const total = lineas.reduce((suma, linea) => suma + linea.subtotal, 0)
 
   async function manejarCompra() {
+    if (!cliente) {
+      setError('Inicia sesión para realizar la compra')
+      return
+    }
+
     setComprando(true)
     setError('')
 
     try {
-      const compra = await crearCompra(items)
+      const compra = await crearCompra(items, cliente.clienteId)
       // Guardamos una "foto" de lo comprado usando la respuesta del backend
       const lineasConfirmacion = (compra.items || []).map((detalle) => {
         const producto = catalogo.find((p) => p.codigo === detalle.codigo)
@@ -226,13 +248,26 @@ function Carrito() {
               <span>{formatearPrecio(total)}</span>
             </p>
 
+            {!cliente && (
+              <div className="cart-login-aviso">
+                <p>Inicia sesión para poder comprar.</p>
+                <Link
+                  to="/registro"
+                  state={{ modo: 'login', desde: '/carrito' }}
+                  className="btn-primary"
+                >
+                  Iniciar sesión
+                </Link>
+              </div>
+            )}
+
             {error && <p className="cart-error">{error}</p>}
 
             <button
               type="button"
               className="btn cart-buy"
               onClick={manejarCompra}
-              disabled={comprando}
+              disabled={comprando || !cliente}
             >
               {comprando ? 'Procesando...' : 'Comprar'}
             </button>

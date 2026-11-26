@@ -823,3 +823,95 @@ nav ul li {
 .admin-detalle li {
     padding: 4px 0;
 }
+
+/* =======================================
+   SESIÓN DE CLIENTE Y MIS COMPRAS
+   ======================================= */
+.auth-tabs {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 20px;
+}
+
+.auth-tab {
+    flex: 1;
+    background-color: transparent;
+    color: #D3D3D3;
+    border: 1px solid #333333;
+    padding: 10px;
+    font-weight: 700;
+    font-family: 'Roboto', sans-serif;
+    cursor: pointer;
+}
+
+.auth-tab:hover {
+    color: #39FF14;
+    border-color: #39FF14;
+}
+
+.auth-tab.active {
+    color: #000000;
+    background-color: #39FF14;
+    border-color: #39FF14;
+}
+
+.form-message.error,
+.cart-error {
+    color: #FF3131;
+}
+
+.cliente-nombre {
+    color: #1E90FF;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.cliente-logout {
+    background-color: transparent;
+    color: #D3D3D3;
+    border: none;
+    font: inherit;
+    cursor: pointer;
+    padding: 0;
+}
+
+.cliente-logout:hover {
+    color: #39FF14;
+}
+
+.mis-compras-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px;
+    font-size: 0.9rem;
+}
+
+.mis-compras-link:hover {
+    color: #39FF14;
+}
+
+.cart-login-aviso {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: 15px;
+    padding: 15px;
+    border: 1px solid #1E90FF;
+}
+
+.cart-login-aviso p {
+    margin: 0;
+    color: #D3D3D3;
+}
+
+.cart-login-aviso .btn-primary {
+    text-align: center;
+}
+
+.btn-primary:disabled,
+.cart-buy:disabled {
+    background-color: #333333;
+    color: #888888;
+    cursor: not-allowed;
+}

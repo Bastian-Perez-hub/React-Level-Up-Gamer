@@ -4,7 +4,7 @@ import cl.levelupgamer.backend.model.Compra;
 import java.time.Instant;
 import java.util.List;
 
-public record CompraResponse(Long id, Instant fecha, List<Detalle> items, int total) {
+public record CompraResponse(Long id, Instant fecha, Long clienteId, List<Detalle> items, int total) {
 
     public record Detalle(String codigo, int cantidad, int precioUnitario, int subtotal) {}
 
@@ -13,6 +13,7 @@ public record CompraResponse(Long id, Instant fecha, List<Detalle> items, int to
         List<Detalle> detalles = compra.getItems().stream()
                 .map(d -> new Detalle(d.getCodigo(), d.getCantidad(), d.getPrecioUnitario(), d.getSubtotal()))
                 .toList();
-        return new CompraResponse(compra.getId(), compra.getFecha(), detalles, compra.getTotal());
+        return new CompraResponse(compra.getId(), compra.getFecha(), compra.getClienteId(),
+                detalles, compra.getTotal());
     }
 }

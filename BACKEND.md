@@ -3,8 +3,9 @@
 ## Estado actual
 
 - **Backend implementado** en `backend/` (Spring Boot 4.1.2, Java 21, Maven).
-- **Autenticación JWT implementada** para el equipo ("Nuestro team"): solo el equipo entra al panel de administración; los clientes compran sin iniciar sesión.
-- **Frontend integrado** con la API mediante `fetch` (ver `src/services/api.js`, `src/services/productoServices.js`, `src/services/compraServices.js`, `src/services/authServices.js`, `src/services/usuarioTeamServices.js`).
+- **Autenticación JWT implementada** para el equipo ("Nuestro team") y para los clientes de la tienda.
+- Los clientes se registran e inician sesión en `/registro`; su JWT dura 2 horas y se guarda en `localStorage` para conservar la sesión al cerrar la pestaña. Solo los clientes autenticados pueden comprar y ver `GET /api/compras/mias`.
+- **Frontend integrado** con la API mediante `fetch` (ver `src/services/api.js`, `src/services/productoServices.js`, `src/services/compraServices.js`, `src/services/clienteServices.js`, `src/services/authServices.js`, `src/services/usuarioTeamServices.js`).
 - En desarrollo, Vite usa un **proxy** `/api -> http://localhost:8080` (`vite.config.js`). También se puede definir `VITE_API_URL` para apuntar a otra URL base.
 
 ## Cómo ejecutar
@@ -40,7 +41,8 @@ npm run dev
 - Hibernate crea el esquema (`spring.jpa.hibernate.ddl-auto=create-drop`).
 - `data.sql` se ejecuta después de crear tablas y precarga los productos iniciales.
 - CORS habilitado para `http://localhost:5173` en `/api/**` (`config/CorsConfig.java`), incluida la cabecera `Authorization` y el preflight `OPTIONS`.
-- JWT HS256 firmado con `jwt.secret` (mínimo 32 caracteres) y vigencia `jwt.expiracion-minutos=120`.
+- JWT HS256 firmado con `jwt.secret` (mínimo 32 caracteres) y vigencia `jwt.expiracion-minutos=120`, compartida por equipo y clientes.
+- Equipo y clientes usan el mismo `JwtService`, pero con roles distintos: `ADMIN`/`TEAM` para el equipo y `CLIENTE` para la tienda. El token de cliente incluye el claim `clienteId`.
 - Usuario raíz: `admin` / `admin123`, rol `ADMIN`, creado al arrancar por `config/InicializadorUsuarios`. Los usuarios creados desde la API siempre son `TEAM`.
 
 ### Variables de entorno
@@ -90,6 +92,41 @@ Error 401:
 { "mensaje": "Usuario o contraseña incorrectos" }
 ```
 
+### Clientes
+
+| Método | Ruta | Descripción | Acceso |
+|---|---|---|---|
+| POST | `/api/clientes/registro` | Crea cuenta de cliente y devuelve JWT | Público |
+| POST | `/api/clientes/login` | Devuelve JWT de cliente | Público |
+| GET | `/api/clientes` | Lista clientes (depuración) | Autenticado |
+
+Request `POST /api/clientes/registro`:
+
+```json
+{
+  "nombre": "Ana",
+  "apellido": "Pérez",
+  "fechaNacimiento": "2000-05-10",
+  "email": "ana@ejemplo.com",
+  "telefono": "+56912345678",
+  "contrasena": "clave123"
+}
+```
+
+Respuesta 201 (también la devuelve el login):
+
+```json
+{
+  "token": "<jwt>",
+  "clienteId": 1,
+  "nombre": "Ana",
+  "email": "ana@ejemplo.com",
+  "expiraEnSegundos": 7200
+}
+```
+
+El correo se normaliza a minúsculas y es único (409 si ya existe). La contraseña se guarda con BCrypt y nunca aparece en una respuesta. Login incorrecto: 401 con `{ "mensaje": "Correo o contraseña incorrectos" }`.
+
 ### Usuarios del equipo
 
 | Método | Ruta | Descripción | Acceso |
@@ -113,15 +150,16 @@ Validaciones: usuario de 3 a 50 caracteres, contraseña de 6 a 72. El usuario se
 
 ### Matriz de acceso
 
-| Ruta | Sin token | ADMIN | TEAM |
-|---|---|---|---|
-| `GET /api/productos`, `GET /api/productos/{codigo}` | Sí | Sí | Sí |
-| `POST /api/compras` | Sí | Sí | Sí |
-| `GET /swagger-ui/**`, `/v3/api-docs/**`, `/h2-console/**` | Sí | Sí | Sí |
-| `POST /api/auth/login` | Sí | Sí | Sí |
-| `POST/PUT/DELETE /api/productos` | No (401) | Sí | Sí |
-| `GET /api/compras`, `GET /api/compras/{id}` | No (401) | Sí | Sí |
-| `/api/team/**` | No (401) | Sí | No (403) |
+| Ruta | Sin token | ADMIN | TEAM | CLIENTE |
+|---|---|---|---|---|
+| `GET /api/productos`, `GET /api/productos/{codigo}` | Sí | Sí | Sí | Sí |
+| `POST /api/auth/login`, `POST /api/clientes/registro`, `POST /api/clientes/login` | Sí | Sí | Sí | Sí |
+| `GET /swagger-ui/**`, `/v3/api-docs/**`, `/h2-console/**` | Sí | Sí | Sí | Sí |
+| `POST /api/compras` | No (401) | No (403) | No (403) | Sí |
+| `GET /api/compras/mias` | No (401) | No (403) | No (403) | Sí, solo las suyas |
+| `POST/PUT/DELETE /api/productos` | No (401) | Sí | Sí | No (403) |
+| `GET /api/compras`, `GET /api/compras/{id}` | No (401) | Sí | Sí | No (403) |
+| `/api/team/**` | No (401) | Sí | No (403) | No (403) |
 
 Los errores 401/403 de Spring Security también usan `{ "mensaje": "..." }`.
 
@@ -139,7 +177,8 @@ Los errores 401/403 de Spring Security también usan `{ "mensaje": "..." }`.
 
 | Método | Ruta | Descripción | Respuesta |
 |---|---|---|---|
-| POST | `/api/compras` | Registra una compra (pública) | 201 + compra |
+| POST | `/api/compras` | Registra una compra (solo cliente autenticado) | 201 + compra / 401 / 403 |
+| GET | `/api/compras/mias` | Historial del cliente en sesión | 200 + arreglo / 401 |
 | GET | `/api/compras` | Lista compras (equipo autenticado) | 200 + arreglo / 401 |
 | GET | `/api/compras/{id}` | Obtiene una compra por id (equipo autenticado) | 200 + compra / 404 / 401 |
 
@@ -169,9 +208,10 @@ Los errores 401/403 de Spring Security también usan `{ "mensaje": "..." }`.
 - `codigo` se usa al crear; en edición el identificador va en la URL (el backend no cambia el código).
 
 ### Crear compra (`POST /api/compras`)
-Request:
+Request (el `clienteId` debe coincidir con el claim del JWT; si no, 403):
 ```json
 {
+  "clienteId": 1,
   "items": [
     { "codigo": "JM001", "cantidad": 2 }
   ]
@@ -183,6 +223,7 @@ Response 201:
 {
   "id": 1,
   "fecha": "2026-11-12T19:30:00Z",
+  "clienteId": 1,
   "items": [
     { "codigo": "JM001", "cantidad": 2, "precioUnitario": 29990, "subtotal": 59980 }
   ],
@@ -190,10 +231,12 @@ Response 201:
 }
 ```
 
+`GET /api/compras/mias` devuelve un arreglo con este mismo formato, filtrado por el `clienteId` del token (no acepta parámetros).
+
 ## Cómo probar con Swagger
 
 1. Abrir `http://localhost:8080/swagger-ui.html`.
-2. Ejecutar `POST /api/auth/login` con `admin` / `admin123` y copiar el valor de `token`.
+2. Ejecutar `POST /api/auth/login` con `admin` / `admin123` (equipo) o `POST /api/clientes/login` con el correo y contraseña del cliente, y copiar el valor de `token`.
 3. Clic en **Authorize**, pegar solo el token (sin la palabra `Bearer`) y confirmar.
 4. Ejecutar los endpoints protegidos: la cabecera `Authorization: Bearer <token>` se envía automáticamente.
 5. Con el token de un usuario `TEAM`, `/api/team/**` responde 403.
@@ -208,12 +251,13 @@ Las respuestas de error del backend usan el formato:
 Casos principales:
 - **400**: datos inválidos (validaciones, JSON/tipos inválidos, parámetros inválidos).
 - **401**: sin token, token inválido/expirado o credenciales incorrectas en el login.
-- **403**: el token es válido pero el rol no tiene permiso (por ejemplo, `TEAM` en `/api/team/**`).
+- **403**: el token es válido pero el rol no tiene permiso (por ejemplo, `TEAM` en `/api/team/**`, o un `CLIENTE` que envía un `clienteId` ajeno en la compra).
 - **404**: recurso no encontrado (producto/compra).
 - **409**: conflicto (usuario/código duplicado, stock insuficiente).
 
 ## Reglas de negocio implementadas en backend
 - El servidor **calcula precios, subtotales y total** desde la base de datos (no confía en el cliente).
+- La compra requiere un token de cliente: el `clienteId` del body se compara con el claim del JWT.
 - Se validan todos los ítems antes de descontar stock.
 - El descuento de stock y la creación de la compra se realizan en **transacción**.
 - Control de concurrencia al descontar stock con actualización condicional (`stock >= cantidad`).
@@ -223,17 +267,23 @@ Casos principales:
 
 - `src/services/api.js`: helper de `fetch` con manejo de JSON, errores `{ mensaje }` y soporte de `VITE_API_URL`.
 - `src/services/productoServices.js`: CRUD de productos contra `/api/productos`.
-- `src/services/compraServices.js`: `POST /api/compras` (público) y `GET /api/compras` (protegido).
+- `src/services/compraServices.js`: `POST /api/compras` (cliente), `GET /api/compras/mias` (cliente) y `GET /api/compras` (equipo).
+- `src/services/clienteServices.js`: registro y login de clientes con la API real.
 - `src/services/authServices.js` y `src/services/usuarioTeamServices.js`: login y alta/listado del equipo.
 - `src/utils/sesionTeam.js`: guarda token/usuario/rol en `sessionStorage` y detecta expiración del JWT.
+- `src/utils/sesionCliente.js`: guarda token/`clienteId`/nombre/email en `localStorage` (sesión persistente entre pestañas) y detecta expiración.
+- `src/pages/Registro.jsx`: pestañas de registro y login de clientes; al registrar se inicia sesión automáticamente.
+- `src/pages/MisCompras.jsx` y `src/components/RutaCliente.jsx`: historial del cliente y guarda de ruta.
 - `src/components/RutaTeam.jsx` y `src/components/RutaAdmin.jsx`: protegen `/admin/*` y exigen `ADMIN` en `/admin/usuarios`.
 - `src/pages/AdminUsuarios.jsx`: formulario y tabla de usuarios del equipo.
 - `src/pages/Productos.jsx` y `src/pages/AdminProductos.jsx`: cargan datos desde la API y manejan errores.
-- `src/pages/Carrito.jsx`: compra contra backend, muestra confirmación con datos reales y sincroniza el carrito local con catálogo/stock actual al cargar.
+- `src/pages/Carrito.jsx`: exige sesión de cliente para comprar, envía `clienteId`, muestra confirmación con datos reales y sincroniza el carrito local con catálogo/stock actual al cargar.
+- `src/components/Header.jsx`: enlace «Mis compras» junto al carrito y opción de cerrar sesión cuando hay cliente autenticado.
+- `src/services/api.js`: elige el token según la ruta (cliente para compras/historial, equipo para el panel) y separa los eventos de expiración.
 
 ## Notas y pendientes futuros
-- Asociar compras al usuario autenticado (el equipo ya tiene login JWT; las compras se mantienen públicas por decisión del proyecto).
-- Aplicar descuentos (p. ej. correos `@duocuc.cl`) en el cálculo del servidor.
-- Historial de compras en UI (el backend ya expone `GET /api/compras`).
+- Aplicar descuentos (p. ej. correos `@duocuc.cl`) en el cálculo del servidor; hoy solo se menciona en el mensaje de registro.
+- Renovación silenciosa (refresh token): la sesión del cliente sobrevive al cierre de pestaña, pero el JWT expira a las 2 horas.
+- Enviar compras por correo y agregar pasarela de pago.
 - Mejorar política UX cuando cambia precio/stock de ítems guardados en `localStorage` (actualmente se ajustan/quitan según stock disponible al cargar el carrito).
 - Si se despliega fuera de desarrollo, configurar `VITE_API_URL` y CORS/origen según el entorno.

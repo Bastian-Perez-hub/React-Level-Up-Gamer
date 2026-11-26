@@ -14,6 +14,8 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,7 +32,12 @@ public class CompraService {
 
     // @Transactional: si algo lanza una excepción, TODO se deshace (incluido el stock ya descontado)
     @Transactional
-    public CompraResponse crear(CompraRequest request) {
+    public CompraResponse crear(CompraRequest request, Long clienteIdToken) {
+
+        // 0. El cliente del body debe ser el de la sesión (no podemos fiarnos del cliente)
+        if (!Objects.equals(request.clienteId(), clienteIdToken)) {
+            throw new AccessDeniedException("El cliente de la compra no coincide con la sesión");
+        }
 
         // 1. Si el mismo código viene dos veces, sumamos las cantidades
         Map<String, Integer> pedido = new LinkedHashMap<>();
@@ -66,8 +73,16 @@ public class CompraService {
         }
 
         // 4. Guardar la compra (y sus detalles, por el cascade)
-        Compra compra = compraRepository.save(new Compra(Instant.now(), detalles));
+        Compra compra = compraRepository.save(new Compra(Instant.now(), clienteIdToken, detalles));
         return CompraResponse.desde(compra);
+    }
+
+    // Historial del cliente autenticado, el más reciente primero
+    @Transactional(readOnly = true)
+    public List<CompraResponse> listarPorCliente(Long clienteId) {
+        return compraRepository.findAllByClienteIdOrderByFechaDesc(clienteId).stream()
+                .map(CompraResponse::desde)
+                .toList();
     }
 
     // Todas las compras, las más recientes primero
