@@ -79,22 +79,11 @@ function Header() {
         <ul>
           <li><Link to="/">Inicio</Link></li>
           <li><Link to="/productos">Productos</Link></li>
-          <li>
-            {cliente ? (
-              <span className="cliente-nombre">Hola, {cliente.nombre}</span>
-            ) : (
+          {!cliente && (
+            <li>
               <Link to="/registro">Regístrate</Link>
-            )}
-          </li>
-          <li>
-            {cliente ? (
-              <button type="button" className="cliente-logout" onClick={cerrarSesion}>
-                Cerrar sesión
-              </button>
-            ) : (
-              <Link to="/registro" state={{ modo: 'login' }}>Iniciar sesión</Link>
-            )}
-          </li>
+            </li>
+          )}
           <li><Link to="/#proximo-evento">Eventos</Link></li>
           {cliente && (
             <li>
@@ -118,6 +107,13 @@ function Header() {
               )}
             </Link>
           </li>
+          {cliente && (
+            <li>
+              <button type="button" className="cliente-logout" onClick={cerrarSesion}>
+                Cerrar sesión
+              </button>
+            </li>
+          )}
         </ul>
       </nav>
     </header>
